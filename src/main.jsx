@@ -62,7 +62,7 @@ function App() {
   const [dragging,setDragging] = useState(false);
 
   useEffect(() => {
-    fetch("/api/health")
+    fetch(`${import.meta.env.BASE_URL}api/health`)
       .then(response => response.ok ? response.json() : null)
       .then(data => setAiReady(Boolean(data?.aiConfigured)))
       .catch(() => setAiReady(false));
@@ -87,9 +87,32 @@ function App() {
       data.append("outputLanguage",studyLang);
       data.append("pastedText",pasted);
       files.forEach(f=>data.append("files",f));
-      const res = await fetch("/api/study-plan",{method:"POST",body:data});
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Request failed");
+      let json;
+      try {
+        const res = await fetch(`${import.meta.env.BASE_URL}api/study-plan`,{method:"POST",body:data});
+        if (!res.ok) throw new Error("Backend unavailable");
+        json = await res.json();
+      } catch {
+        const unsupported = files.filter(f => !/\\.(txt|md)$/i.test(f.name));
+        if (unsupported.length) throw new Error("GitHub Pages è una versione statica: per ora carica file TXT/MD oppure incolla il testo. PDF e DOCX richiedono il server.");
+        const fileText = (await Promise.all(files.map(f=>f.text()))).join("\\n\\n");
+        const source = [pasted, fileText].filter(Boolean).join("\\n\\n").trim();
+        const clean = source.replace(/\\r/g,"").replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n");
+        const sentences = clean.split(/(?<=[.!?])\\s+|\\n+/).map(s=>s.trim()).filter(s=>s.length>35);
+        const facts = sentences.slice(0,12);
+        const chunks = clean.split(/\\n{2,}/).map(s=>s.trim()).filter(Boolean);
+        const blocks = Math.max(1,Math.min(8,Math.ceil(Number(hours||1))));
+        const perBlock = Math.max(1,Math.ceil(Number(hours||1)*60/blocks));
+        json = {
+          mode:"local",
+          summary:"Piano creato in modalità locale. Per un'analisi AI completa serve un backend.",
+          notes: clean.slice(0,14000),
+          keyFacts: facts.length ? facts : chunks.slice(0,10),
+          plan:Array.from({length:blocks},(_,i)=>({duration:`${perBlock} min`,title:i===0?"Prima lettura":i===blocks-1?"Ripasso finale":`Blocco ${i+1}`,task:i===0?"Leggi il materiale e individua i concetti principali.":i===blocks-1?"Ripeti senza guardare gli appunti e verifica i punti deboli.":"Studia una sezione, poi prova a riassumerla a voce.",priority:i===0?"HIGH":"FOCUS"})),
+          quiz:facts.slice(0,8).map((f,i)=>({type:"OPEN",question:`Spiega con parole tue: ${f}`,answer:"Controlla la risposta confrontandola con il materiale originale.",explanation:"Questa domanda è generata localmente dal testo fornito."})),
+          flashcards:facts.slice(0,10).map((f,i)=>({front:`Concetto ${i+1}: completa o spiega questa idea`,back:f}))
+        };
+      }
       setResult(json);
       setTab("notes");
       setAnswers({});
