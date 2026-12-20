@@ -7,7 +7,7 @@ const DAY = 86400000;
 const defaults = () => ({
   sets: [],
   activity: [],
-  settings: { uiLang: "it", theme: "auto", geminiKey: "", model: DEFAULT_MODEL }
+  settings: { uiLang: "it", theme: "dark", ai: "none", geminiKey: "", model: DEFAULT_MODEL, pollinationsKey: "", pollinationsModel: "openai", localModel: "balanced" }
 });
 
 function load() {
@@ -16,7 +16,9 @@ function load() {
     if (!raw) return defaults();
     const s = JSON.parse(raw);
     const d = defaults();
-    return { ...d, ...s, settings: { ...d.settings, ...s.settings } };
+    const settings = { ...d.settings, ...s.settings };
+    if (!s.settings?.ai && settings.geminiKey) settings.ai = "gemini";
+    return { ...d, ...s, settings };
   } catch {
     return defaults();
   }
@@ -38,6 +40,7 @@ function save() {
 export const getState = () => state;
 export const hasStorageError = () => storageError;
 const subscribe = fn => (listeners.add(fn), () => listeners.delete(fn));
+export const subscribeStore = subscribe;
 
 export function update(fn) {
   state = fn(state);
@@ -131,13 +134,13 @@ export function daysUntil(dateStr) {
 
 // Sharing: a set without personal progress.
 export function exportableSet(set) {
-  const { progress, ...rest } = set;
+  const { progress, chat, ...rest } = set;
   return { app: "lazystudy", version: 2, set: rest };
 }
 export function importSets(json) {
   const items = json?.app === "lazystudy" ? (json.sets || (json.set ? [json.set] : [])) : [];
   const valid = items.filter(x => x?.result && Array.isArray(x.result.flashcards));
   if (!valid.length) return 0;
-  update(s => ({ ...s, sets: [...valid.map(x => ({ ...x, id: uid(), progress: {}, importedAt: Date.now() })), ...s.sets] }));
+  update(s => ({ ...s, sets: [...valid.map(x => ({ ...x, id: uid(), progress: {}, chat: [], importedAt: Date.now(), updatedAt: Date.now() })), ...s.sets] }));
   return valid.length;
 }
