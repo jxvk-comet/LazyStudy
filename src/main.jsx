@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 
@@ -58,6 +58,15 @@ function App() {
   const [answers,setAnswers] = useState({});
   const [checked,setChecked] = useState({});
   const [tab,setTab] = useState("notes");
+  const [aiReady,setAiReady] = useState(false);
+  const [dragging,setDragging] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/health")
+      .then(response => response.ok ? response.json() : null)
+      .then(data => setAiReady(Boolean(data?.aiConfigured)))
+      .catch(() => setAiReady(false));
+  }, []);
 
   const materialCount = files.length + (pasted.trim()?1:0);
   const fileNames = useMemo(()=>files.map(f=>f.name),[files]);
@@ -102,7 +111,7 @@ function App() {
   return <div className="app-shell">
     <header className="topbar">
       <a className="brand" href="#"><span className="brand-mark"><Icon name="spark" size={19}/></span><span>lazy<span className="brand-light">study</span></span></a>
-      <div className="top-actions"><span className="status"><i/> STUDY MODE</span><button className="lang" onClick={()=>setLang(lang==="it"?"en":"it")}><Icon name="globe" size={15}/>{lang.toUpperCase()}</button></div>
+      <div className="top-actions"><span className="status"><i className={aiReady?"ai-on":""}/>{aiReady?"AI READY":"LOCAL MODE"}</span><button className="lang" onClick={()=>setLang(lang==="it"?"en":"it")}><Icon name="globe" size={15}/>{lang.toUpperCase()}</button></div>
     </header>
 
     {!result ? <main className="main">
@@ -137,7 +146,12 @@ function App() {
         <div className="form-column">
           <section className="panel material-panel">
             <div className="section-heading"><span className="number">03</span><div><h2>{t.material}</h2><p>{t.materialSub}</p></div></div>
-            <label className="dropzone">
+            <label
+              className={dragging ? "dropzone dragging" : "dropzone"}
+              onDragOver={e=>{e.preventDefault();setDragging(true);}}
+              onDragLeave={()=>setDragging(false)}
+              onDrop={e=>{e.preventDefault();setDragging(false);setFiles(Array.from(e.dataTransfer.files||[]).filter(f=>/\\.(pdf|docx|txt|md)$/i.test(f.name)));}}
+            >
               <input type="file" multiple accept=".pdf,.docx,.txt,.md" onChange={e=>setFiles(Array.from(e.target.files||[]))}/>
               <span className="upload-icon"><Icon name="upload" size={23}/></span>
               <strong>{t.browse}</strong>
