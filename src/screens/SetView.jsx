@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useStore, updateSet, deleteSet, cardState, daysUntil, exportableSet, logActivity } from "../lib/store.js";
 import { useT, Icon, go, Markdown, Inline, Progress, downloadFile, slug } from "../ui.jsx";
+import { askBradi, activeProvider, useLocalAi } from "../lib/ai.js";
+import { Bradi } from "../Bradi.jsx";
 
-const TABS = ["notes", "plan", "quiz", "cards"];
+const TABS = ["notes", "plan", "quiz", "cards", "bradi"];
 
 export default function SetView({ id, tab = "notes" }) {
   const t = useT();
@@ -41,7 +43,7 @@ export default function SetView({ id, tab = "notes" }) {
     go("library");
   }
 
-  const labels = { notes: t.tabNotes, plan: t.tabPlan, quiz: t.tabQuiz, cards: t.tabCards };
+  const labels = { notes: t.tabNotes, plan: t.tabPlan, quiz: t.tabQuiz, cards: t.tabCards, bradi: t.tabBradi };
 
   return (
     <div className="page set-page">
@@ -52,7 +54,7 @@ export default function SetView({ id, tab = "notes" }) {
           <p className="set-row-meta">
             {set.inputs?.subject && <span>{set.inputs.subject}</span>}
             {d != null && <span className={d >= 0 && d <= 2 ? "soon" : ""}>{d >= 0 ? t.examIn(d) : t.examPast}</span>}
-            <span>{r.mode === "ai" ? t.modeAi : t.modeLocal}</span>
+            <span>{r.mode === "ai" ? t.modeAi : r.mode === "ai-local" ? t.modeAiLocal : t.modeLocal}</span>
           </p>
         </div>
         <div className="menu-wrap">
@@ -75,6 +77,7 @@ export default function SetView({ id, tab = "notes" }) {
       {active === "plan" && <Plan set={set} />}
       {active === "quiz" && <QuizTab set={set} />}
       {active === "cards" && <CardsTab set={set} />}
+      {active === "bradi" && <Chat set={set} />}
     </div>
   );
 }
@@ -267,6 +270,75 @@ function CardsTab({ set }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+function Chat({ set }) {
+  const t = useT();
+  const settings = useStore(s => s.settings);
+  const localAi = useLocalAi();
+  const [provider, setProvider] = useState("none");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const endRef = useRef(null);
+  const messages = set.chat || [];
+  useEffect(() => { activeProvider(settings).then(setProvider); }, [settings]);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [messages.length, busy]);
+
+  const save = list => updateSet(set.id, s => ({ ...s, chat: list.slice(-40) }));
+
+  async function send(q) {
+    const question = (q ?? text).trim();
+    if (!question || busy) return;
+    setText("");
+    const history = [...messages, { role: "user", text: question, at: Date.now() }];
+    save(history);
+    setBusy(true);
+    try {
+      const r = await askBradi({ set, history: messages, question, settings, lang: set.inputs?.outputLanguage || (settings.uiLang === "it" ? "Italiano" : "English") });
+      const reply = r.offline ? (r.text ? `${t.chatOffline}\n${r.text}` : t.chatNotFound) : r.text || "…";
+      save([...history, { role: "assistant", text: reply, at: Date.now(), offline: r.offline }]);
+      logActivity();
+    } catch (e) {
+      save([...history, { role: "assistant", text: t.chatError(e.message === "webgpu" ? t.noWebgpu : e.message), at: Date.now(), error: true }]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="chat">
+      <div className="chat-log">
+        <div className="msg assistant intro">
+          <Bradi mood="awake" size={40} />
+          <div className="bubble">{t.chatIntro(set.title)}</div>
+        </div>
+        {messages.map((m, i) => (
+          <div key={i} className={`msg ${m.role}${m.error ? " error-msg" : ""}`}>
+            {m.role === "assistant" && <Bradi mood={m.error ? "wow" : "happy"} size={40} />}
+            <div className="bubble"><Markdown text={m.text} /></div>
+          </div>
+        ))}
+        {busy && (
+          <div className="msg assistant">
+            <Bradi mood="thinking" size={40} />
+            <div className="bubble muted">{provider === "local" && localAi.status === "loading" ? t.modelProgress(Math.round(localAi.progress * 100)) : t.thinking}</div>
+          </div>
+        )}
+        {provider === "none" && messages.length > 0 && <a className="btn ghost small-pill" href="#/settings">{t.enableAi}</a>}
+        <div ref={endRef} />
+      </div>
+      {!messages.length && (
+        <div className="chips suggestions">
+          {t.chatSuggestions.map(sg => <button key={sg} className="chip" onClick={() => send(sg)}>{sg}</button>)}
+        </div>
+      )}
+      <form className="composer" onSubmit={e => { e.preventDefault(); send(); }}>
+        <input value={text} onChange={e => setText(e.target.value)} placeholder={t.chatPH} aria-label={t.chatPH} enterKeyHint="send" />
+        <button className="btn primary round" disabled={!text.trim() || busy} aria-label={t.send}><Icon name="send" size={18} /></button>
+      </form>
+      {messages.length > 0 && <button className="link-btn" onClick={() => save([])}>{t.clearChat}</button>}
     </section>
   );
 }

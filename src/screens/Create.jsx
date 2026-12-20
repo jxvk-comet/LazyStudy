@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useStore, addSet, uid, logActivity } from "../lib/store.js";
 import { readFile, isSupported, isImageFile, countWords, ACCEPT } from "../lib/extract.js";
-import { checkServerAi, generateSet } from "../lib/generate.js";
+import { activeProvider, generateSet, supportsImages, useLocalAi } from "../lib/ai.js";
+import { Bradi, pick } from "../Bradi.jsx";
 import { OUTPUT_LANGUAGES } from "../lib/prompt.js";
 import { useT, Icon, go, back } from "../ui.jsx";
 
@@ -10,9 +11,12 @@ const LEVELS = ["none", "some", "good", "review"];
 export default function Create() {
   const t = useT();
   const settings = useStore(s => s.settings);
-  const [serverAi, setServerAi] = useState(false);
-  useEffect(() => { checkServerAi().then(setServerAi); }, []);
-  const aiAvailable = serverAi || Boolean(settings.geminiKey);
+  const [provider, setProvider] = useState("none");
+  useEffect(() => { activeProvider(settings).then(setProvider); }, [settings]);
+  const aiAvailable = provider !== "none";
+  const readsImages = supportsImages(provider);
+  const localAi = useLocalAi();
+  const [quip, setQuip] = useState("");
 
   const [step, setStep] = useState(0);
   const [items, setItems] = useState([]);
@@ -42,8 +46,8 @@ export default function Create() {
   const text = [...ready.filter(x => x.text?.trim()).map(x => `FILE: ${x.name}\n${x.text}`), pasted.trim() && `PASTED TEXT\n${pasted}`].filter(Boolean).join("\n\n");
   const images = ready.flatMap(x => x.images || []).slice(0, 8);
   const reading = items.some(x => x.status === "reading");
-  const hasMaterial = Boolean(text.trim()) || (aiAvailable && images.length > 0);
-  const needsAiOnly = !aiAvailable && images.length > 0;
+  const hasMaterial = Boolean(text.trim()) || (readsImages && images.length > 0);
+  const needsAiOnly = !readsImages && images.length > 0;
 
   function toggleChip(chip) {
     const parts = f.format.split(/,\s*/).map(s => s.trim()).filter(Boolean);
@@ -63,9 +67,11 @@ export default function Create() {
   async function create() {
     setError("");
     setPhase("reading");
+    setQuip(pick(t.loadingQuips));
+    const quips = setInterval(() => setQuip(pick(t.loadingQuips)), 4500);
     try {
       const payload = { ...f, text };
-      const result = await generateSet({ payload, images: aiAvailable ? images : [], settings, onStage: setPhase });
+      const result = await generateSet({ payload, images: readsImages ? images : [], settings, onStage: setPhase });
       setPhase("save");
       const id = uid();
       addSet({
@@ -74,28 +80,37 @@ export default function Create() {
         createdAt: Date.now(),
         updatedAt: Date.now(),
         inputs: { ...f, files: items.map(x => x.name), chars: text.length },
+        source: text.slice(0, 60000),
         result,
-        progress: {}
+        progress: {},
+        chat: []
       });
       logActivity();
       window.location.replace(`#/set/${id}`);
     } catch (e) {
       setPhase(null);
       setError(e.code === "no-text" ? t.needText : `${t.genError} ${e.code === "ai" ? e.message : ""}`.trim());
+    } finally {
+      clearInterval(quips);
     }
   }
 
   if (phase) {
-    const stages = [["reading", t.genReading], [aiAvailable ? "ai" : "local", aiAvailable ? t.genAi : t.genLocal], ["save", t.genSave]];
-    const current = stages.findIndex(s => s[0] === phase || (phase === "local" && s[0] === "ai"));
+    const aiStage = provider === "local" ? [["model", t.genModel], ["ai", t.genAi]] : aiAvailable ? [["ai", t.genAi]] : [["local", t.genLocal]];
+    const stages = [["reading", t.genReading], ...aiStage, ["save", t.genSave]];
+    let current = stages.findIndex(s => s[0] === phase);
+    if (current < 0) current = phase === "local" ? stages.length - 2 : 0;
     return (
       <div className="page generating" aria-live="polite">
-        <div className="gen-paper">
+        <Bradi mood={phase === "model" ? "sleepy" : "thinking"} size={112} className="bob" />
+        <p className="quip">{quip}</p>
+        <div className="gen-card">
           <h1>{f.subject || t.newTitle}</h1>
           <ol className="gen-steps">
             {stages.map(([k, label], i) => (
               <li key={k} className={i < current ? "done" : i === current ? "now" : ""}>
-                <span className="gen-dot">{i < current ? <Icon name="check" size={14} /> : null}</span>{label}
+                <span className="gen-dot">{i < current ? <Icon name="check" size={14} /> : null}</span>
+                <span>{label}{k === "model" && i === current && localAi.status === "loading" ? ` · ${Math.round(localAi.progress * 100)}%` : ""}</span>
               </li>
             ))}
           </ol>
@@ -132,7 +147,7 @@ export default function Create() {
           >
             <button type="button" className="btn primary" onClick={() => fileInput.current.click()}><Icon name="upload" />{t.addFiles}</button>
             <p>{t.fileTypes}</p>
-            {!aiAvailable && <p className="muted small">{t.photoNeedsAi}</p>}
+            {!readsImages && <p className="muted small">{t.photoNeedsAi}</p>}
             <input ref={fileInput} type="file" multiple accept={ACCEPT} hidden onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
           </div>
 
@@ -146,7 +161,7 @@ export default function Create() {
                     <small>
                       {x.status === "reading" && t.reading}
                       {x.status === "error" && t.readError}
-                      {x.status === "ok" && (x.scanned ? t.scanned : x.image ? (aiAvailable ? "" : t.photoNeedsAi) : [x.pages && t.pages(x.pages), t.words(x.words || 0)].filter(Boolean).join(", "))}
+                      {x.status === "ok" && (x.scanned ? t.scanned : x.image ? (readsImages ? "" : t.photoNeedsAi) : [x.pages && t.pages(x.pages), t.words(x.words || 0)].filter(Boolean).join(", "))}
                     </small>
                   </span>
                   <button className="icon-btn" onClick={() => setItems(xs => xs.filter(y => y.id !== x.id))} aria-label={`${t.remove} ${x.name}`}><Icon name="close" size={18} /></button>

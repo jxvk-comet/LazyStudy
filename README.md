@@ -1,6 +1,6 @@
 # LazyStudy
 
-**Study smarter, even at the last minute.** LazyStudy turns your own material (notes, PDFs, Word files, photos of the textbook) into essential notes, a timed study plan, a mock test and flashcards with spaced repetition. Free, open source, no account.
+**Study smarter, even at the last minute.** LazyStudy turns your own material (notes, PDFs, Word files, photos of the textbook) into essential notes, a timed study plan, a mock test and flashcards with spaced repetition. Free, open source, account optional.
 
 Live: https://jxvk-comet.github.io/LazyStudy/
 
@@ -14,17 +14,32 @@ Live: https://jxvk-comet.github.io/LazyStudy/
 - **Sharing**: export a set as a `.lazystudy.json` file and send it to a classmate, who imports it from the Library.
 - Italian and English interface, light and dark theme, installable as an app (PWA), works offline once loaded.
 
+## Bradi
+
+Bradi is LazyStudy's sloth: dry humour, lazy on the surface, sharp underneath. He shows up across the app and lives in the **Bradi** tab of every set, where you can ask him about your material or let him quiz you. Without AI he searches your notes; with AI he answers properly.
+
 ## How material is read
 
-Everything is read in the browser: PDF (via pdf.js), DOCX (via mammoth), TXT and Markdown. Nothing is uploaded unless AI is on.
+Everything is read in the browser: PDF (via pdf.js), DOCX (via mammoth), TXT and Markdown. Nothing is uploaded unless you pick an online AI.
 
-## AI modes
+## AI options (Settings → "Who's Bradi's brain?")
 
-1. **Without AI**: LazyStudy extracts headings, key sentences, definitions, dates and keywords to build notes, cloze flashcards and quiz questions. Useful, but less precise than a model. Photos and scanned PDFs need AI.
-2. **Your own Gemini key**: in Settings, paste a Google Gemini API key (free from Google AI Studio). It's stored only on the device and sent directly to Google.
-3. **Server key**: when you run the Node server with `GEMINI_API_KEY`, every visitor gets AI automatically. The key stays on the server; requests are rate limited per IP.
+1. **On this phone**: a small open model (Qwen3 via [WebLLM](https://github.com/mlc-ai/web-llm)) runs fully on the device with WebGPU. Free, private, works offline after a one-time download (0.5–2.3 GB). Chrome on Android works.
+2. **Google Gemini**: your own free key from Google AI Studio. Best quality, also reads photos and scanned PDFs.
+3. **Pollinations**: your own key from [enter.pollinations.ai](https://enter.pollinations.ai) (open-source project with free credits).
+4. **No AI**: a heuristic generator extracts headings, definitions, dates and keywords.
+5. **Server key**: run the Node server with `GEMINI_API_KEY` and every visitor gets AI automatically.
 
-With AI on, the text and images of your material are sent to Google's Gemini API. Don't upload sensitive personal data.
+Keys you paste stay on your device and are sent only to that provider.
+
+## Accounts and sync (Supabase)
+
+Signing in is optional. With an account, sets and progress sync across devices through Supabase (table `study_sets`, protected by row-level security: each user only sees their own rows). Sign-in methods: email + password, email magic link, Google, Discord.
+
+One-time setup in the Supabase dashboard (project `LazyStudy`):
+
+- Authentication → URL Configuration: set **Site URL** to `https://jxvk-comet.github.io/LazyStudy/` and add it to **Redirect URLs**.
+- Authentication → Sign In / Providers: enable **Google** and **Discord** with their OAuth client ID and secret (callback URL shown on that page).
 
 ## Run locally
 
@@ -55,14 +70,16 @@ src/screens/          Today, Library, Create, SetView, Players (quiz + flashcard
 src/lib/extract.js    PDF / DOCX / image reading in the browser
 src/lib/local.js      offline generator (no AI)
 src/lib/prompt.js     Gemini prompt, call and result normalization (shared with the server)
+src/lib/ai.js         AI providers (server, Gemini, Pollinations, on-device WebLLM) and Bradi's chat
+src/lib/cloud.js      Supabase auth and sync
+src/Bradi.jsx         the mascot
 src/lib/store.js      local storage, spaced repetition, import/export
-server/index.js       optional Express server: /api/health, /api/generate
+server/index.js       optional Express server: /api/health, /api/generate, /api/chat
 ```
 
 ## Limitations
 
 - Data lives in the browser's storage: clearing site data deletes it. Use Settings → Export everything for a backup.
-- No accounts or cloud sync yet.
 - The app can't know the real test questions. It prioritizes the format and hints you provide.
 
 ## License

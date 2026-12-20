@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/schibsted-grotesk";
+import "@fontsource-variable/plus-jakarta-sans";
 import "./style.css";
 import { dictionaries } from "./i18n.js";
 import { useStore, dueCards, hasStorageError } from "./lib/store.js";
 import { I18n, Icon, useRoute } from "./ui.jsx";
+import { Bradi } from "./Bradi.jsx";
+import { initCloud } from "./lib/cloud.js";
 import Today from "./screens/Today.jsx";
 import Library from "./screens/Library.jsx";
 import Create from "./screens/Create.jsx";
@@ -23,7 +25,7 @@ function Nav({ section, due, t }) {
   return (
     <nav className="nav" aria-label="LazyStudy">
       <a className="logo" href="#/" aria-label="LazyStudy">
-        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4" className="logo-card" /><path d="M8 19.5h16" className="logo-mark" /><path d="M8 12h10" className="logo-line" /></svg>
+        <Bradi mood="sleepy" size={34} />
         <span>lazystudy</span>
       </a>
       <ul>
@@ -82,6 +84,7 @@ function App() {
   );
 }
 
+initCloud();
 createRoot(document.getElementById("root")).render(<App />);
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {

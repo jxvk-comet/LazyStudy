@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useStore, getState, updateSet, gradeCard, dueCards, logActivity } from "../lib/store.js";
 import { useT, Icon, go, Inline, Progress } from "../ui.jsx";
+import { Speech } from "../Bradi.jsx";
 
 function PlayerFrame({ title, pos, total, onClose, children }) {
   const t = useT();
@@ -73,7 +74,7 @@ export function QuizPlayer({ id }) {
         <section className="result">
           <p className="muted">{t.resultTitle}</p>
           <p className="score"><strong>{score}</strong>/{order.length}</p>
-          <p className="lead">{t.resultMsg(order.length ? score / order.length : 0)}</p>
+          {(() => { const p = order.length ? score / order.length : 0; return <Speech mood={p >= 0.7 ? "happy" : p >= 0.5 ? "thinking" : "sleepy"}>{t.quizBradi(p)}</Speech>; })()}
           {wrong.length > 0 && (
             <>
               <h2 className="mistakes-title">{t.mistakes}</h2>
@@ -217,6 +218,7 @@ export function CardPlayer({ id, all }) {
         <section className="result">
           <h2 className="display small">{reviewed ? t.sessionDone : t.reviewEmpty}</h2>
           {reviewed > 0 && <p className="lead">{t.sessionStats(reviewed)}</p>}
+          <Speech mood={reviewed ? "happy" : "sleepy"}>{reviewed ? t.cardsBradi : t.reviewEmpty}</Speech>
           <div className="result-actions"><button className="btn primary" onClick={close}>{id ? t.backToSet : t.close}</button></div>
         </section>
       </PlayerFrame>

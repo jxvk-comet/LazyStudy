@@ -1,5 +1,5 @@
 // Works under any base path (GitHub Pages serves the app from /LazyStudy/).
-const CACHE = "lazystudy-v3";
+const CACHE = "lazystudy-v4";
 const SCOPE = self.registration.scope;
 const SHELL = [SCOPE, `${SCOPE}manifest.webmanifest`, `${SCOPE}icon.svg`];
 

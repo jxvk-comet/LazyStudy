@@ -1,6 +1,19 @@
 import React from "react";
 import { useStore, streak, cardState, dueCards, daysUntil } from "../lib/store.js";
 import { useT, Icon, go, Progress } from "../ui.jsx";
+import { Bradi, Speech, pick } from "../Bradi.jsx";
+import { useCloud } from "../lib/cloud.js";
+
+export function AccountChip() {
+  const t = useT();
+  const { user, profile } = useCloud();
+  if (!user) return <a className="account-chip" href="#/settings"><Icon name="user" size={18} />{t.signIn}</a>;
+  return (
+    <a className="account-chip in" href="#/settings" aria-label={t.accountTitle}>
+      {profile?.avatar ? <img src={profile.avatar} alt="" referrerPolicy="no-referrer" /> : <span className="initial">{(profile?.name || user.email || "?")[0].toUpperCase()}</span>}
+    </a>
+  );
+}
 
 export function SetRow({ set }) {
   const t = useT();
@@ -29,16 +42,19 @@ export default function Today() {
   const st = streak(activity);
   const due = sets.reduce((n, s) => n + dueCards(s).length, 0);
   const lang = useStore(s => s.settings.uiLang);
+  const [hello] = React.useState(() => pick(t.bradiHello));
   const dateLabel = new Date().toLocaleDateString(lang === "it" ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long" });
 
   if (!sets.length) {
     return (
       <div className="page today-empty">
+        <header className="top-row"><span className="wordmark">lazystudy</span><AccountChip /></header>
         <div className="intro">
-          <h1 className="display">{t.emptyTitle}</h1>
+          <h1 className="display"><span className="dim">{t.emptyTitleA}</span> {t.emptyTitleB}</h1>
           <p className="lead">{t.emptyText}</p>
           <button className="btn primary big" onClick={() => go("new")}><Icon name="plus" />{t.emptyCta}</button>
         </div>
+        <Speech mood="sleepy" size={72}>{t.bradiEmpty}</Speech>
         <section className="how">
           <h2>{t.howTitle}</h2>
           <ol>{t.how.map((x, i) => <li key={i}>{x}</li>)}</ol>
@@ -57,10 +73,14 @@ export default function Today() {
   return (
     <div className="page">
       <header className="page-head">
-        <h1>{t.todayTitle}</h1>
-        <p className="date">{dateLabel}</p>
+        <div>
+          <p className="date">{dateLabel}</p>
+          <h1>{t.todayTitle}</h1>
+        </div>
+        <AccountChip />
       </header>
 
+      <Speech mood={due ? "awake" : "happy"}>{hello}</Speech>
       <p className={st ? "streak on" : "streak"}><Icon name="flame" size={18} />{st ? t.streak(st) : t.noStreak}</p>
 
       <section className={due ? "due-card" : "due-card calm"}>
