@@ -1,39 +1,45 @@
-const CACHE_NAME = "lazystudy-shell-v1";
-const APP_SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
+// Works under any base path (GitHub Pages serves the app from /LazyStudy/).
+const CACHE = "lazystudy-v3";
+const SCOPE = self.registration.scope;
+const SHELL = [SCOPE, `${SCOPE}manifest.webmanifest`, `${SCOPE}icon.svg`];
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
-  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+    caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", event => {
-  const request = event.request;
+  const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  if (request.method !== "GET" || !request.url.startsWith(SCOPE) || url.pathname.includes("/api/")) return;
 
+  // Pages: network first, so updates show up immediately; cached copy when offline.
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).then(response => {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put("/", copy));
-      return response;
-    }).catch(() => caches.match("/")));
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          const copy = response.clone();
+          caches.open(CACHE).then(cache => cache.put(SCOPE, copy));
+          return response;
+        })
+        .catch(() => caches.match(SCOPE))
+    );
     return;
   }
 
-  if (/\.(js|css|svg|webmanifest)$/.test(url.pathname)) {
-    event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
+  // Hashed build assets never change: cache first.
+  event.respondWith(
+    caches.match(request).then(cached => cached || fetch(request).then(response => {
       if (response.ok) {
         const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+        caches.open(CACHE).then(cache => cache.put(request, copy));
       }
       return response;
-    })));
-  }
+    }))
+  );
 });

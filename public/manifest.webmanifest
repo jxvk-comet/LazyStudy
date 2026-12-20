@@ -1,20 +1,17 @@
 {
-  "id": "/",
-  "name": "LazyStudy — AI Study Coach",
+  "id": "./",
+  "name": "LazyStudy",
   "short_name": "LazyStudy",
-  "description": "Your last-minute study coach.",
-  "start_url": "/",
-  "scope": "/",
+  "description": "Appunti, piano di studio, quiz e flashcard dal tuo materiale.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#080b12",
-  "theme_color": "#080b12",
+  "background_color": "#f5f6f9",
+  "theme_color": "#2340c8",
   "icons": [
-    {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
   ]
 }
