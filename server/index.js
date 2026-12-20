@@ -54,6 +54,32 @@ app.post("/api/generate", rateLimit, async (req, res) => {
   }
 });
 
+// Short chat turns for Bradi, the study buddy.
+app.post("/api/chat", rateLimit, async (req, res) => {
+  if (!GEMINI_KEY) return res.status(503).json({ error: "AI is not configured on this server." });
+  const { messages, json, maxTokens } = req.body || {};
+  if (!Array.isArray(messages) || !messages.length) return res.status(400).json({ error: "No messages." });
+  try {
+    const system = messages.filter(m => m.role === "system").map(m => String(m.content)).join("\n\n").slice(0, 40000);
+    const contents = messages.filter(m => m.role !== "system").slice(-12).map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: String(m.content).slice(0, 8000) }] }));
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY },
+      body: JSON.stringify({
+        ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+        contents,
+        generationConfig: { maxOutputTokens: Math.min(Math.max(Number(maxTokens) || 1024, 512), 4096), ...(json ? { responseMimeType: "application/json" } : {}) }
+      }),
+      signal: AbortSignal.timeout(60000)
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data?.error?.message || `Gemini error ${r.status}`);
+    res.json({ text: (data.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("").trim() });
+  } catch (error) {
+    res.status(502).json({ error: error.message || "AI chat failed." });
+  }
+});
+
 const dist = path.resolve(__dirname, "../dist");
 try {
   await fs.access(dist);
