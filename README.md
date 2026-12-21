@@ -1,6 +1,6 @@
 # LazyStudy
 
-**Study smarter, even at the last minute.** LazyStudy turns your own material (notes, PDFs, Word files, photos of the textbook) into essential notes, a timed study plan, a mock test and flashcards with spaced repetition. Free, open source, account optional.
+**Study smarter, even at the last minute.** LazyStudy turns your own material (notes, PDFs, Word files, photos of the textbook) into essential notes, a timed study plan, a mock test and flashcards with spaced repetition. Free, open source, no account.
 
 Live: https://jxvk-comet.github.io/LazyStudy/
 
@@ -24,22 +24,15 @@ Everything is read in the browser: PDF (via pdf.js), DOCX (via mammoth), TXT and
 
 ## AI options (Settings → "Who's Bradi's brain?")
 
-1. **On this phone**: a small open model (Qwen3 via [WebLLM](https://github.com/mlc-ai/web-llm)) runs fully on the device with WebGPU. Free, private, works offline after a one-time download (0.5–2.3 GB). Chrome on Android works.
+Creating a set never waits for a model: LazyStudy builds it instantly from your text, then Bradi upgrades notes, flashcards and quiz in the background, with a progress bar, a cancel button and a clear success or error message. The on-device model streams with a timeout, so it can't hang.
+
+1. **On this phone** (default): a small open model (Qwen3 via [WebLLM](https://github.com/mlc-ai/web-llm)) runs fully on the device with WebGPU. Free, private, works offline after a one-time download (0.5–2.3 GB). Chrome on Android works.
 2. **Google Gemini**: your own free key from Google AI Studio. Best quality, also reads photos and scanned PDFs.
 3. **Pollinations**: your own key from [enter.pollinations.ai](https://enter.pollinations.ai) (open-source project with free credits).
 4. **No AI**: a heuristic generator extracts headings, definitions, dates and keywords.
 5. **Server key**: run the Node server with `GEMINI_API_KEY` and every visitor gets AI automatically.
 
 Keys you paste stay on your device and are sent only to that provider.
-
-## Accounts and sync (Supabase)
-
-Signing in is optional. With an account, sets and progress sync across devices through Supabase (table `study_sets`, protected by row-level security: each user only sees their own rows). Sign-in methods: email + password, email magic link, Google, Discord.
-
-One-time setup in the Supabase dashboard (project `LazyStudy`):
-
-- Authentication → URL Configuration: set **Site URL** to `https://jxvk-comet.github.io/LazyStudy/` and add it to **Redirect URLs**.
-- Authentication → Sign In / Providers: enable **Google** and **Discord** with their OAuth client ID and secret (callback URL shown on that page).
 
 ## Run locally
 
@@ -71,7 +64,6 @@ src/lib/extract.js    PDF / DOCX / image reading in the browser
 src/lib/local.js      offline generator (no AI)
 src/lib/prompt.js     Gemini prompt, call and result normalization (shared with the server)
 src/lib/ai.js         AI providers (server, Gemini, Pollinations, on-device WebLLM) and Bradi's chat
-src/lib/cloud.js      Supabase auth and sync
 src/Bradi.jsx         the mascot
 src/lib/store.js      local storage, spaced repetition, import/export
 server/index.js       optional Express server: /api/health, /api/generate, /api/chat
