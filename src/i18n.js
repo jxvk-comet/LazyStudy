@@ -309,7 +309,7 @@ Object.assign(it, {
   signIn: "Accedi",
   aiChoose: "Chi fa da cervello a Bradi?",
   aiOptions: {
-    local: ["Sul telefono", "Gratis e privato: il modello si scarica una volta e poi funziona anche offline. Serve WebGPU (Chrome su Android va bene)."],
+    local: ["Sul telefono (consigliato)", "Gratis, senza chiavi e privato: il modello si scarica una volta e poi funziona anche offline. Serve WebGPU (Chrome su Android va bene)."],
     gemini: ["Google Gemini", "Gratis con una chiave tua di Google AI Studio. Il più bravo, legge anche foto e scansioni."],
     pollinations: ["Pollinations", "Progetto open source. Serve una chiave tua, gratuita, da enter.pollinations.ai."],
     none: ["Niente AI", "Bradi lavora a mano: estrae frasi chiave, date e definizioni dal testo."]
@@ -358,7 +358,7 @@ Object.assign(en, {
   signIn: "Sign in",
   aiChoose: "Who's Bradi's brain?",
   aiOptions: {
-    local: ["On this phone", "Free and private: the model downloads once and then works offline too. Needs WebGPU (Chrome on Android works)."],
+    local: ["On this phone (recommended)", "Free, no keys and private: the model downloads once and then works offline too. Needs WebGPU (Chrome on Android works)."],
     gemini: ["Google Gemini", "Free with your own Google AI Studio key. The smartest option, also reads photos and scans."],
     pollinations: ["Pollinations", "Open-source project. Needs your own free key from enter.pollinations.ai."],
     none: ["No AI", "Bradi works by hand: pulls key sentences, dates and definitions from the text."]
@@ -370,6 +370,47 @@ Object.assign(en, {
   wifiWarn: "Use Wi-Fi: it's a big download.",
   pollKey: "Pollinations key", pollModel: "Model",
   modeAiLocal: "Made with on-device AI"
+});
+
+Object.assign(it, {
+  jobSteps: { model: "Sveglio Bradi (carico il modello)", notes: "Scrivo gli appunti", cards: "Preparo le flashcard", quiz: "Preparo il quiz", ai: "L'AI riscrive il set" },
+  jobRunning: "Bradi sta migliorando il set",
+  jobStepOf: (i, n) => `Passo ${i} di ${n}`,
+  jobDone: "Fatto! Set migliorato con l'AI",
+  jobDoneText: "Appunti, flashcard e quiz adesso li ha scritti l'AI.",
+  jobError: e => `L'AI non ce l'ha fatta: ${e}. Il set resta valido così com'è.`,
+  jobCancelled: "Miglioramento annullato. Il set resta com'è.",
+  jobReasons: { webgpu: "questo browser non supporta WebGPU", timeout: "ci stava mettendo troppo", unusable: "le risposte non erano utilizzabili", short: "il materiale è troppo corto" },
+  cancel: "Annulla", retryAi: "Riprova", improveAi: "Migliora con l'AI", hide: "Ok",
+  modelLoaded: "Bradi è sveglio: modello caricato",
+  modelFailed: e => `Il modello non si è caricato: ${e}`,
+  modelStatus: { notDownloaded: "Non ancora scaricato", downloaded: "Scaricato su questo telefono", inMemory: "Caricato e pronto" },
+  testModel: "Prova Bradi", testingModel: "Bradi si sveglia…",
+  testOk: (t, sp) => `Funziona. Ha risposto “${t}” a ${String(sp).replace(".", ",")} token al secondo.`,
+  firstDownload: n => `La prima volta Bradi scarica il modello (${n}), poi resta sul telefono.`,
+  instantNote: "Il set è pronto subito. Poi Bradi lo migliora con l'AI mentre inizi a studiare.",
+  workingOn: "Bradi ci sta lavorando",
+  writing: n => `Bradi scrive… ${n}`
+});
+Object.assign(en, {
+  jobSteps: { model: "Waking Bradi up (loading the model)", notes: "Writing the notes", cards: "Making flashcards", quiz: "Making the quiz", ai: "AI is rewriting the set" },
+  jobRunning: "Bradi is improving the set",
+  jobStepOf: (i, n) => `Step ${i} of ${n}`,
+  jobDone: "Done! Set improved with AI",
+  jobDoneText: "Notes, flashcards and quiz are now written by AI.",
+  jobError: e => `AI couldn't finish: ${e}. The set still works as it is.`,
+  jobCancelled: "Improvement cancelled. The set stays as it is.",
+  jobReasons: { webgpu: "this browser doesn't support WebGPU", timeout: "it was taking too long", unusable: "the answers weren't usable", short: "the material is too short" },
+  cancel: "Cancel", retryAi: "Try again", improveAi: "Improve with AI", hide: "OK",
+  modelLoaded: "Bradi is awake: model loaded",
+  modelFailed: e => `The model didn't load: ${e}`,
+  modelStatus: { notDownloaded: "Not downloaded yet", downloaded: "Downloaded on this phone", inMemory: "Loaded and ready" },
+  testModel: "Test Bradi", testingModel: "Bradi is waking up…",
+  testOk: (t, sp) => `It works. Replied “${t}” at ${sp} tokens per second.`,
+  firstDownload: n => `The first time, Bradi downloads the model (${n}), then it stays on your phone.`,
+  instantNote: "Your set is ready right away. Then Bradi improves it with AI while you start studying.",
+  workingOn: "Bradi is on it",
+  writing: n => `Bradi is typing… ${n}`
 });
 
 export function fmtMin(m) {

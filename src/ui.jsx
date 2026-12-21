@@ -23,6 +23,7 @@ const ICONS = {
   timer: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M10 2.5h4" /></>,
   flame: <path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.3 2.4-5.4 3.8-7.7.6 1.5 1.4 2.4 2.4 3 .2-2.8 1.5-5.3 3.4-7.1.2 3.4 2.4 5.2 3.4 7.6.5 1.3.5 2.6.5 4.2 0 3.6-3.1 6.2-7 6.2Z" />,
   refresh: <><path d="M20 11a8 8 0 0 0-14.3-4.5L4 8.5" /><path d="M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.5l1.7-2" /><path d="M20 20v-4.5h-4.5" /></>,
+  spark: <><path d="M12 3.5 13.9 9 19.5 11l-5.6 2L12 18.5 10.1 13 4.5 11l5.6-2Z" /><path d="M18.5 3.5v3M17 5h3" /></>,
   send: <><path d="M5 12h13" /><path d="m12 5 7 7-7 7" /></>,
   user: <><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" /></>,
   google: <><path d="M20.5 12.2c0-.6-.1-1.2-.2-1.7H12v3.3h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.6-3.9 2.6-6.5Z" /><path d="M12 21c2.4 0 4.4-.8 5.9-2.2L15 16.5c-.8.5-1.8.9-3 .9-2.3 0-4.3-1.6-5-3.7H4v2.3A9 9 0 0 0 12 21Z" /><path d="M7 13.7a5.4 5.4 0 0 1 0-3.4V8H4a9 9 0 0 0 0 8z" /><path d="M12 6.6c1.3 0 2.5.5 3.4 1.3l2.6-2.6A9 9 0 0 0 4 8l3 2.3c.7-2.1 2.7-3.7 5-3.7Z" /></>,
@@ -101,14 +102,19 @@ export function Progress({ value, label }) {
   return <div className="progress" role="progressbar" aria-valuenow={Math.round(value * 100)} aria-valuemin="0" aria-valuemax="100" aria-label={label}><i style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} /></div>;
 }
 
-export function Toast({ message, onDone }) {
+export function Toast({ message, onDone, kind = "" }) {
   useEffect(() => {
     if (!message) return;
-    const id = setTimeout(onDone, 3200);
+    const id = setTimeout(onDone, kind === "error" ? 6000 : 3600);
     return () => clearTimeout(id);
-  }, [message, onDone]);
+  }, [message, onDone, kind]);
   if (!message) return null;
-  return <div className="toast" role="status">{message}</div>;
+  return (
+    <div className={`toast ${kind}`} role="status">
+      {kind && <Icon name={kind === "ok" ? "check" : "close"} size={18} />}
+      <span>{message}</span>
+    </div>
+  );
 }
 
 export function downloadFile(name, content, type = "application/json") {

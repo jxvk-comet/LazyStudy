@@ -7,7 +7,7 @@ const DAY = 86400000;
 const defaults = () => ({
   sets: [],
   activity: [],
-  settings: { uiLang: "it", theme: "dark", ai: "none", geminiKey: "", model: DEFAULT_MODEL, pollinationsKey: "", pollinationsModel: "openai", localModel: "balanced" }
+  settings: { uiLang: "it", theme: "dark", ai: "local", aiChosen: false, geminiKey: "", model: DEFAULT_MODEL, pollinationsKey: "", pollinationsModel: "openai", localModel: "balanced" }
 });
 
 function load() {
@@ -17,7 +17,8 @@ function load() {
     const s = JSON.parse(raw);
     const d = defaults();
     const settings = { ...d.settings, ...s.settings };
-    if (!s.settings?.ai && settings.geminiKey) settings.ai = "gemini";
+    // local AI is the default until the user picks something else
+    if (!settings.aiChosen) settings.ai = settings.geminiKey ? "gemini" : "local";
     return { ...d, ...s, settings };
   } catch {
     return defaults();
@@ -40,7 +41,6 @@ function save() {
 export const getState = () => state;
 export const hasStorageError = () => storageError;
 const subscribe = fn => (listeners.add(fn), () => listeners.delete(fn));
-export const subscribeStore = subscribe;
 
 export function update(fn) {
   state = fn(state);

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useStore, addSet, uid, logActivity } from "../lib/store.js";
 import { readFile, isSupported, isImageFile, countWords, ACCEPT } from "../lib/extract.js";
-import { activeProvider, generateSet, supportsImages, useLocalAi } from "../lib/ai.js";
+import { activeProvider, quickSet, generateFromImages, upgradeSet, supportsImages, isLocalModelCached, LOCAL_MODELS } from "../lib/ai.js";
 import { Bradi, pick } from "../Bradi.jsx";
 import { OUTPUT_LANGUAGES } from "../lib/prompt.js";
 import { useT, Icon, go, back } from "../ui.jsx";
@@ -15,8 +15,9 @@ export default function Create() {
   useEffect(() => { activeProvider(settings).then(setProvider); }, [settings]);
   const aiAvailable = provider !== "none";
   const readsImages = supportsImages(provider);
-  const localAi = useLocalAi();
   const [quip, setQuip] = useState("");
+  const [modelCached, setModelCached] = useState(true);
+  useEffect(() => { if (provider === "local") isLocalModelCached(settings.localModel).then(setModelCached); }, [provider, settings.localModel]);
 
   const [step, setStep] = useState(0);
   const [items, setItems] = useState([]);
@@ -66,13 +67,8 @@ export default function Create() {
 
   async function create() {
     setError("");
-    setPhase("reading");
-    setQuip(pick(t.loadingQuips));
-    const quips = setInterval(() => setQuip(pick(t.loadingQuips)), 4500);
-    try {
-      const payload = { ...f, text };
-      const result = await generateSet({ payload, images: readsImages ? images : [], settings, onStage: setPhase });
-      setPhase("save");
+    const payload = { ...f, text };
+    const save = (result, upgrade) => {
       const id = uid();
       addSet({
         id,
@@ -87,32 +83,39 @@ export default function Create() {
       });
       logActivity();
       window.location.replace(`#/set/${id}`);
+      if (upgrade) upgradeSet(id, settings);
+    };
+
+    // Text available: the set is ready instantly, AI improves it in the background.
+    if (text.trim()) {
+      save(quickSet(payload), aiAvailable);
+      return;
+    }
+
+    // Only photos or scans: an online model has to read them first.
+    setPhase("ai");
+    setQuip(pick(t.loadingQuips));
+    const quips = setInterval(() => setQuip(pick(t.loadingQuips)), 4500);
+    try {
+      save(await generateFromImages({ payload, images, settings }), false);
     } catch (e) {
       setPhase(null);
-      setError(e.code === "no-text" ? t.needText : `${t.genError} ${e.code === "ai" ? e.message : ""}`.trim());
+      setError(e.code === "no-text" ? t.needText : `${t.genError} ${e.message || ""}`.trim());
     } finally {
       clearInterval(quips);
     }
   }
 
   if (phase) {
-    const aiStage = provider === "local" ? [["model", t.genModel], ["ai", t.genAi]] : aiAvailable ? [["ai", t.genAi]] : [["local", t.genLocal]];
-    const stages = [["reading", t.genReading], ...aiStage, ["save", t.genSave]];
-    let current = stages.findIndex(s => s[0] === phase);
-    if (current < 0) current = phase === "local" ? stages.length - 2 : 0;
     return (
       <div className="page generating" aria-live="polite">
-        <Bradi mood={phase === "model" ? "sleepy" : "thinking"} size={112} className="bob" />
+        <Bradi mood="thinking" size={112} />
         <p className="quip">{quip}</p>
         <div className="gen-card">
           <h1>{f.subject || t.newTitle}</h1>
           <ol className="gen-steps">
-            {stages.map(([k, label], i) => (
-              <li key={k} className={i < current ? "done" : i === current ? "now" : ""}>
-                <span className="gen-dot">{i < current ? <Icon name="check" size={14} /> : null}</span>
-                <span>{label}{k === "model" && i === current && localAi.status === "loading" ? ` · ${Math.round(localAi.progress * 100)}%` : ""}</span>
-              </li>
-            ))}
+            <li className="done"><span className="gen-dot"><Icon name="check" size={14} /></span><span>{t.genReading}</span></li>
+            <li className="now"><span className="gen-dot" /><span>{t.genAi}</span></li>
           </ol>
         </div>
       </div>
@@ -228,7 +231,8 @@ export default function Create() {
               {OUTPUT_LANGUAGES.map(l => <option key={l}>{l}</option>)}
             </select>
           </label>
-          <p className={aiAvailable ? "note ai" : "note"}>{aiAvailable ? t.aiOn : <>{t.aiOff} <a href="#/settings">{t.navSettings}</a></>}</p>
+          <p className={aiAvailable ? "note ai" : "note"}>{aiAvailable ? t.instantNote : <>{t.aiOff} <a href="#/settings">{t.navSettings}</a></>}</p>
+          {provider === "local" && !modelCached && <p className="muted small">{t.firstDownload(t.gb((LOCAL_MODELS.find(m => m.key === settings.localModel) || LOCAL_MODELS[0]).size))}</p>}
         </section>
       )}
 

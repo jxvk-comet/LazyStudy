@@ -2,19 +2,7 @@ import React from "react";
 import { useStore, streak, cardState, dueCards, daysUntil } from "../lib/store.js";
 import { useT, Icon, go, Progress } from "../ui.jsx";
 import { Bradi, Speech, pick } from "../Bradi.jsx";
-import { useCloud } from "../lib/cloud.js";
-
-export function AccountChip() {
-  const t = useT();
-  const { user, profile } = useCloud();
-  if (!user) return <a className="account-chip" href="#/settings"><Icon name="user" size={18} />{t.signIn}</a>;
-  return (
-    <a className="account-chip in" href="#/settings" aria-label={t.accountTitle}>
-      {profile?.avatar ? <img src={profile.avatar} alt="" referrerPolicy="no-referrer" /> : <span className="initial">{(profile?.name || user.email || "?")[0].toUpperCase()}</span>}
-    </a>
-  );
-}
-
+import { AiJobBanner } from "../AiJob.jsx";
 export function SetRow({ set }) {
   const t = useT();
   const cs = cardState(set);
@@ -48,7 +36,7 @@ export default function Today() {
   if (!sets.length) {
     return (
       <div className="page today-empty">
-        <header className="top-row"><span className="wordmark">lazystudy</span><AccountChip /></header>
+        <header className="top-row"><span className="wordmark"><Bradi mood="sleepy" size={30} />lazystudy</span></header>
         <div className="intro">
           <h1 className="display"><span className="dim">{t.emptyTitleA}</span> {t.emptyTitleB}</h1>
           <p className="lead">{t.emptyText}</p>
@@ -77,8 +65,8 @@ export default function Today() {
           <p className="date">{dateLabel}</p>
           <h1>{t.todayTitle}</h1>
         </div>
-        <AccountChip />
       </header>
+      <AiJobBanner compact />
 
       <Speech mood={due ? "awake" : "happy"}>{hello}</Speech>
       <p className={st ? "streak on" : "streak"}><Icon name="flame" size={18} />{st ? t.streak(st) : t.noStreak}</p>

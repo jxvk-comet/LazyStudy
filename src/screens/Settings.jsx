@@ -1,96 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useStore, setSettings, resetAll, getState, exportableSet } from "../lib/store.js";
-import { checkServerAi, LOCAL_MODELS, useLocalAi, loadLocalModel, isLocalModelCached, deleteLocalModel, webgpuInfo } from "../lib/ai.js";
+import { checkServerAi, LOCAL_MODELS, useLocalAi, loadLocalModel, isLocalModelCached, deleteLocalModel, webgpuInfo, testLocalModel } from "../lib/ai.js";
 import { DEFAULT_MODEL } from "../lib/prompt.js";
-import { useCloud, signInWithProvider, signInWithPassword, signUpWithPassword, sendMagicLink, signOut, syncNow } from "../lib/cloud.js";
-import { useT, Icon, downloadFile } from "../ui.jsx";
+import { useT, downloadFile } from "../ui.jsx";
 import { Bradi } from "../Bradi.jsx";
-
-function Account() {
-  const t = useT();
-  const { user, profile, syncing, lastSync, error } = useCloud();
-  const lang = useStore(s => s.settings.uiLang);
-  const [mode, setMode] = useState("login");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [msg, setMsg] = useState({ kind: "", text: "" });
-  const [busy, setBusy] = useState(false);
-
-  async function run(fn) {
-    setBusy(true);
-    setMsg({ kind: "", text: "" });
-    try { await fn(); } catch (e) { setMsg({ kind: "error", text: t.authError(e.message) }); }
-    setBusy(false);
-  }
-  const oauth = (provider, label) => run(async () => {
-    try { await signInWithProvider(provider); } catch (e) {
-      if (/not enabled|unsupported provider/i.test(e.message)) throw new Error(t.providerOff(label));
-      throw e;
-    }
-  });
-
-  if (user) {
-    const time = lastSync ? new Date(lastSync).toLocaleTimeString(lang === "it" ? "it-IT" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
-    return (
-      <section className="block account">
-        <h2>{t.accountTitle}</h2>
-        <div className="me">
-          {profile?.avatar ? <img src={profile.avatar} alt="" referrerPolicy="no-referrer" /> : <span className="initial big">{(profile?.name || user.email || "?")[0].toUpperCase()}</span>}
-          <div>
-            <strong>{profile?.name}</strong>
-            <span className="muted small">{user.email}</span>
-          </div>
-        </div>
-        <p className="muted small sync-line"><Icon name="cloud" size={16} />{syncing ? t.syncing : lastSync ? t.synced(time) : ""}</p>
-        {error && <p className="error">{error}</p>}
-        <div className="row-actions">
-          <button className="btn ghost" onClick={syncNow} disabled={syncing}>{t.syncNow}</button>
-          <button className="btn ghost" onClick={signOut}>{t.logout}</button>
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <section className="block account">
-      <h2>{t.accountTitle}</h2>
-      <p className="help">{t.accountPitch}</p>
-      <div className="oauth">
-        <button className="btn ghost wide" disabled={busy} onClick={() => oauth("google", "Google")}><Icon name="google" />{t.continueGoogle}</button>
-        <button className="btn ghost wide" disabled={busy} onClick={() => oauth("discord", "Discord")}><Icon name="discord" />{t.continueDiscord}</button>
-      </div>
-      <p className="divider"><span>{t.orEmail}</span></p>
-      <form
-        className="email-form"
-        onSubmit={e => {
-          e.preventDefault();
-          run(async () => {
-            if (mode === "login") await signInWithPassword(email.trim(), password);
-            else {
-              const r = await signUpWithPassword(email.trim(), password);
-              if (r.needsConfirm) setMsg({ kind: "ok", text: t.confirmSent });
-            }
-          });
-        }}
-      >
-        <label className="field"><span>{t.email}</span><input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
-        <label className="field">
-          <span>{t.password}</span>
-          <input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6} required value={password} onChange={e => setPassword(e.target.value)} />
-          {mode === "signup" && <small>{t.passwordMin}</small>}
-        </label>
-        <div className="row-actions">
-          <button className="btn primary" disabled={busy}>{mode === "login" ? t.login : t.signup}</button>
-          <button type="button" className="link-btn" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setMsg({ kind: "", text: "" }); }}>{mode === "login" ? t.toSignup : t.toLogin}</button>
-        </div>
-        <button type="button" className="link-btn" disabled={busy || !email.includes("@")} onClick={() => run(async () => { await sendMagicLink(email.trim()); setMsg({ kind: "ok", text: t.magicSent }); })}>
-          <Icon name="mail" size={16} />{t.magicLink}
-        </button>
-      </form>
-      {msg.text && <p className={msg.kind === "ok" ? "note ai" : "error"} role="status">{msg.text}</p>}
-    </section>
-  );
-}
 
 function LocalModel() {
   const t = useT();
@@ -98,28 +11,48 @@ function LocalModel() {
   const local = useLocalAi();
   const [gpu, setGpu] = useState(null);
   const [cached, setCached] = useState(false);
+  const [test, setTest] = useState({ state: "idle", msg: "" });
   useEffect(() => { webgpuInfo().then(setGpu); }, []);
   useEffect(() => { isLocalModelCached(s.localModel).then(setCached); }, [s.localModel, local.status]);
 
-  if (gpu && !gpu.ok) return <p className="error">{t.noWebgpu}</p>;
+  if (gpu && !gpu.ok) return <div className="sub"><p className="error">{t.noWebgpu}</p></div>;
   const loading = local.status === "loading";
+  const inMemory = local.status === "ready";
+  const status = inMemory ? "inMemory" : cached ? "downloaded" : "notDownloaded";
+
+  async function runTest() {
+    setTest({ state: "busy", msg: "" });
+    try {
+      const r = await testLocalModel(s);
+      setTest({ state: "ok", msg: t.testOk(r.text.replace(/\s+/g, " ").slice(0, 60), r.speed) });
+    } catch (e) {
+      setTest({ state: "bad", msg: t.modelFailed(t.jobReasons[e.message] || e.message) });
+    }
+  }
+
   return (
     <div className="sub">
-      <div className="segmented">
+      <div className="segmented models">
         {LOCAL_MODELS.map(m => (
           <label key={m.key} className={s.localModel === m.key ? "on" : ""}>
-            <input type="radio" name="lm" checked={s.localModel === m.key} onChange={() => setSettings({ localModel: m.key })} disabled={loading} />
+            <input type="radio" name="lm" checked={s.localModel === m.key} onChange={() => { setSettings({ localModel: m.key }); setTest({ state: "idle", msg: "" }); }} disabled={loading} />
             <span>{t.localModels[m.key]}</span>
             <small>{t.gb(m.size)}</small>
           </label>
         ))}
       </div>
-      {local.status === "ready" ? <p className="note ai">{t.modelReady}</p> : cached && !loading ? <p className="muted small">{t.modelCached}</p> : !loading && <p className="muted small">{t.wifiWarn}</p>}
+      <p className={`model-status ${status}`}>
+        <span className="dot" />{t.modelStatus[status]}
+      </p>
       {loading && <div className="dl"><div className="progress"><i style={{ width: `${local.progress * 100}%` }} /></div><span className="small">{t.modelProgress(Math.round(local.progress * 100))}</span></div>}
-      {local.status === "error" && <p className="error">{local.error}</p>}
+      {!cached && !loading && <p className="muted small">{t.wifiWarn}</p>}
+      {local.status === "error" && <p className="error">{t.modelFailed(local.error)}</p>}
+      {test.msg && <p className={test.state === "ok" ? "note ai" : "error"} role="status">{test.msg}</p>}
       <div className="row-actions">
-        {local.status !== "ready" && <button className="btn primary" disabled={loading} onClick={() => loadLocalModel(s.localModel).catch(() => {})}>{cached ? t.start : t.downloadModel}</button>}
-        {cached && !loading && <button className="btn ghost" onClick={() => deleteLocalModel(s.localModel).then(() => setCached(false))}>{t.deleteModel}</button>}
+        <button className="btn primary" disabled={loading || test.state === "busy"} onClick={runTest}>
+          {test.state === "busy" ? t.testingModel : cached || inMemory ? t.testModel : t.downloadModel}
+        </button>
+        {cached && !loading && <button className="btn ghost" onClick={() => deleteLocalModel(s.localModel).then(() => { setCached(false); setTest({ state: "idle", msg: "" }); })}>{t.deleteModel}</button>}
       </div>
     </div>
   );
@@ -178,8 +111,6 @@ export default function Settings() {
     <div className="page settings">
       <header className="page-head"><h1>{t.settingsTitle}</h1></header>
 
-      <Account />
-
       <section className="block">
         <div className="block-title"><Bradi mood="thinking" size={44} /><h2>{t.aiChoose}</h2></div>
         {serverAi ? <p className="note ai">{t.aiServer}</p> : (
@@ -187,7 +118,7 @@ export default function Settings() {
             {["local", "gemini", "pollinations", "none"].map(k => (
               <div key={k} className={s.ai === k ? "ai-option on" : "ai-option"}>
                 <label>
-                  <input type="radio" name="ai" checked={s.ai === k} onChange={() => setSettings({ ai: k })} />
+                  <input type="radio" name="ai" checked={s.ai === k} onChange={() => setSettings({ ai: k, aiChosen: true })} />
                   <span><strong>{t.aiOptions[k][0]}</strong><small>{t.aiOptions[k][1]}</small></span>
                 </label>
                 {s.ai === k && k === "local" && <LocalModel />}

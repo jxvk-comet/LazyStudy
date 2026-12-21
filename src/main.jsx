@@ -6,7 +6,8 @@ import { dictionaries } from "./i18n.js";
 import { useStore, dueCards, hasStorageError } from "./lib/store.js";
 import { I18n, Icon, useRoute } from "./ui.jsx";
 import { Bradi } from "./Bradi.jsx";
-import { initCloud } from "./lib/cloud.js";
+import { subscribeLocalAi, getLocalAi } from "./lib/ai.js";
+import { Toast } from "./ui.jsx";
 import Today from "./screens/Today.jsx";
 import Library from "./screens/Library.jsx";
 import Create from "./screens/Create.jsx";
@@ -48,6 +49,19 @@ function App() {
   const t = dictionaries[settings.uiLang] || dictionaries.it;
   const route = useRoute();
   const [storageFull, setStorageFull] = useState(false);
+  const [toast, setToast] = useState({ message: "", kind: "" });
+  // Clear signal when the on-device model finishes loading (or fails).
+  useEffect(() => {
+    let prev = getLocalAi().status;
+    return subscribeLocalAi(() => {
+      const { status, error } = getLocalAi();
+      if (status !== prev) {
+        if (prev === "loading" && status === "ready") setToast({ message: t.modelLoaded, kind: "ok" });
+        if (prev === "loading" && status === "error") setToast({ message: t.modelFailed(error), kind: "error" });
+        prev = status;
+      }
+    });
+  }, [t]);
 
   useEffect(() => {
     document.documentElement.lang = settings.uiLang;
@@ -79,12 +93,12 @@ function App() {
           {storageFull && <p className="error banner" role="alert">{t.storageFull}</p>}
           {screen}
         </main>
+        <Toast message={toast.message} kind={toast.kind} onDone={() => setToast({ message: "", kind: "" })} />
       </div>
     </I18n.Provider>
   );
 }
 
-initCloud();
 createRoot(document.getElementById("root")).render(<App />);
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {

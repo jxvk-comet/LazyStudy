@@ -3,6 +3,7 @@ import { useStore, updateSet, deleteSet, cardState, daysUntil, exportableSet, lo
 import { useT, Icon, go, Markdown, Inline, Progress, downloadFile, slug } from "../ui.jsx";
 import { askBradi, activeProvider, useLocalAi } from "../lib/ai.js";
 import { Bradi } from "../Bradi.jsx";
+import { AiJobBanner, ImproveButton } from "../AiJob.jsx";
 
 const TABS = ["notes", "plan", "quiz", "cards", "bradi"];
 
@@ -69,6 +70,8 @@ export default function SetView({ id, tab = "notes" }) {
         </div>
       </header>
 
+      <AiJobBanner setId={set.id} />
+
       <nav className="tabs" aria-label={set.title}>
         {TABS.map(k => <a key={k} href={`#/set/${set.id}/${k}`} className={active === k ? "on" : ""} aria-current={active === k ? "page" : undefined}>{labels[k]}</a>)}
       </nav>
@@ -87,7 +90,7 @@ function Notes({ set }) {
   const r = set.result;
   return (
     <article className="notes paper">
-      {r.aiError && <p className="note">{t.aiFallback(r.aiError)}</p>}
+      <ImproveButton set={set} />
       {r.summary && <p className="summary">{r.summary}</p>}
       <Markdown text={r.notes} />
       {r.keyFacts.length > 0 && (
@@ -281,6 +284,7 @@ function Chat({ set }) {
   const [provider, setProvider] = useState("none");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState(0);
   const endRef = useRef(null);
   const messages = set.chat || [];
   useEffect(() => { activeProvider(settings).then(setProvider); }, [settings]);
@@ -296,12 +300,13 @@ function Chat({ set }) {
     save(history);
     setBusy(true);
     try {
-      const r = await askBradi({ set, history: messages, question, settings, lang: set.inputs?.outputLanguage || (settings.uiLang === "it" ? "Italiano" : "English") });
+      setTyped(0);
+      const r = await askBradi({ set, history: messages, question, settings, onTokens: setTyped, lang: set.inputs?.outputLanguage || (settings.uiLang === "it" ? "Italiano" : "English") });
       const reply = r.offline ? (r.text ? `${t.chatOffline}\n${r.text}` : t.chatNotFound) : r.text || "…";
       save([...history, { role: "assistant", text: reply, at: Date.now(), offline: r.offline }]);
       logActivity();
     } catch (e) {
-      save([...history, { role: "assistant", text: t.chatError(e.message === "webgpu" ? t.noWebgpu : e.message), at: Date.now(), error: true }]);
+      save([...history, { role: "assistant", text: t.chatError(e.message === "webgpu" ? t.noWebgpu : t.jobReasons[e.message] || e.message), at: Date.now(), error: true }]);
     } finally {
       setBusy(false);
     }
@@ -323,7 +328,7 @@ function Chat({ set }) {
         {busy && (
           <div className="msg assistant">
             <Bradi mood="thinking" size={40} />
-            <div className="bubble muted">{provider === "local" && localAi.status === "loading" ? t.modelProgress(Math.round(localAi.progress * 100)) : t.thinking}</div>
+            <div className="bubble muted">{provider === "local" && localAi.status === "loading" ? t.modelProgress(Math.round(localAi.progress * 100)) : typed ? t.writing("·".repeat(1 + (typed % 3))) : t.thinking}</div>
           </div>
         )}
         {provider === "none" && messages.length > 0 && <a className="btn ghost small-pill" href="#/settings">{t.enableAi}</a>}
